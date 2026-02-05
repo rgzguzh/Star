@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CapCut Star Effekt</title>
+    <style>
+        /* Grundlegendes Design */
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            color: #fff;
+            font-family: system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* Video Player (Füllt den Screen) */
+        #video-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0; /* Unsichtbar am Anfang */
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* Oder 'cover', wenn es randlos sein soll */
+            background: #000;
+        }
+
+        /* Der schwarze Hintergrund für das Intro */
+        #intro-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none; /* Klicks gehen durch */
+        }
+
+        /* Der Stern */
+        #star {
+            width: 120px;
+            height: 120px;
+            /* Farbe: Helles Silber/Weiß wie im Video */
+            fill: #e6e6e6; 
+            opacity: 0; /* Startet unsichtbar */
+            filter: drop-shadow(0 0 5px rgba(255,255,255,0.5));
+        }
+
+        /* Die exakte Animation */
+        .animate-star {
+            animation: capCutPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 
+           Keyframes Erklärung:
+           0%: Klein und gedreht (-90 Grad)
+           40%: Etwas ÜBERGRÖSSE (Scale 1.5) für den "Pop"-Effekt
+           100%: Wieder klein (Scale 0) und weiter gedreht (+90 Grad)
+        */
+        @keyframes capCutPop {
+            0% {
+                opacity: 1;
+                transform: scale(0) rotate(-90deg);
+            }
+            40% {
+                opacity: 1;
+                transform: scale(1.5) rotate(-10deg);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.2) rotate(0deg);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(0) rotate(180deg);
+            }
+        }
+
+        /* UI (Buttons) */
+        #ui {
+            z-index: 20;
+            text-align: center;
+            background: rgba(30, 30, 30, 0.9);
+            padding: 30px;
+            border-radius: 20px;
+            border: 1px solid #444;
+            transition: opacity 0.3s;
+        }
+
+        h2 { margin-top: 0; font-size: 18px; color: #ddd; }
+
+        .btn {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        .btn:active { transform: scale(0.95); }
+
+        /* Verstecktes Input Feld */
+        #file-input { display: none; }
+
+        /* Replay Button (erscheint am Ende) */
+        #replay-btn {
+            position: absolute;
+            bottom: 40px;
+            z-index: 30;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            backdrop-filter: blur(5px);
+            display: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- UI -->
+    <div id="ui">
+        <h2>★ Star Intro Generator</h2>
+        <button class="btn" onclick="document.getElementById('file-input').click()">Video hochladen</button>
+        <button class="btn" style="background:transparent; color:#888; font-size:12px; margin-top:5px;" onclick="startAnimationOnly()">Vorschau ohne Video</button>
+        <input type="file" id="file-input" accept="video/*">
+    </div>
+
+    <!-- Replay Button -->
+    <button id="replay-btn" onclick="replay()">Nochmal abspielen</button>
+
+    <!-- Intro Layer mit Stern -->
+    <div id="intro-layer">
+        <!-- Exakte Sternform als SVG -->
+        <svg id="star" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
+        </svg>
+    </div>
+
+    <!-- Video -->
+    <div id="video-container">
+        <video id="main-video" playsinline webkit-playsinline></video>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const video = document.getElementById('main-video');
+        const ui = document.getElementById('ui');
+        const star = document.getElementById('star');
+        const introLayer = document.getElementById('intro-layer');
+        const videoContainer = document.getElementById('video-container');
+        const replayBtn = document.getElementById('replay-btn');
+
+        // Video Upload Handler
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                video.src = url;
+                video.load();
+                
+                // UI Ausblenden und Starten
+                ui.style.display = 'none';
+                runSequence(true);
+            }
+        });
+
+        // Vorschau Funktion (nur Stern)
+        function startAnimationOnly() {
+            ui.style.display = 'none';
+            runSequence(false);
+            
+            // UI kommt zurück nach 2 Sekunden
+            setTimeout(() => {
+                ui.style.display = 'block';
+                star.classList.remove('animate-star');
+                introLayer.style.display = 'flex';
+                videoContainer.style.opacity = '0';
+            }, 2000);
+        }
+
+        // Hauptablauf
+        function runSequence(playVideo) {
+            // Reset
+            videoContainer.style.opacity = '0';
+            introLayer.style.display = 'flex';
+            star.classList.remove('animate-star');
+            replayBtn.style.display = 'none';
+
+            // Kurze Verzögerung, dann Start
+            setTimeout(() => {
+                // 1. Stern Animation starten
+                star.classList.add('animate-star');
+
+                // 2. Timing genau abpassen (0.8s Animation)
+                // Kurz vor Ende der Animation (0.75s) schalten wir das Video an
+                setTimeout(() => {
+                    if (playVideo) {
+                        video.play();
+                        videoContainer.style.opacity = '1'; // Video sichtbar
+                        introLayer.style.display = 'none'; // Stern Layer weg
+                        replayBtn.style.display = 'block'; // Replay Button
+                    }
+                }, 750); // Timing Anpassung: Video erscheint genau beim "Shrink"
+
+            }, 100);
+        }
+
+        function replay() {
+            video.pause();
+            video.currentTime = 0;
+            runSequence(true);
+        }
+    </script>
+
+</body>
+</html>
